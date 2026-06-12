@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HomeSource Daily Purchasing Review</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1d23; min-height: 100vh; }
+
+header {
+  background: #0f1923; color: #fff; padding: 0 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 60px; position: sticky; top: 0; z-index: 200;
+  box-shadow: 0 2px 10px rgba(0,0,0,.4);
+}
+.logo { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #e8f0fe; }
+.logo span { color: #4fc3f7; }
+.header-meta { font-size: 12px; color: #8a9bb5; }
+.header-badge { font-size: 11px; font-weight: 700; padding: 4px 14px; border-radius: 20px; letter-spacing: .04em; background: #263549; color: #8a9bb5; transition: all .3s; }
+.header-badge.alert { background: #e53935; color: #fff; }
+.header-badge.done  { background: #2e7d32; color: #fff; }
+
+/* Upload */
+#uploadScreen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 60px); padding: 40px 24px; }
+.upload-card { background: #fff; border-radius: 16px; border: 2px dashed #d0d7e2; padding: 52px 72px; text-align: center; max-width: 580px; width: 100%; transition: border-color .2s, background .2s; cursor: pointer; }
+.upload-card:hover, .upload-card.dragover { border-color: #1565c0; background: #f0f6ff; }
+.upload-icon { width: 68px; height: 68px; background: #e3f2fd; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; }
+.upload-icon svg { width: 32px; height: 32px; color: #1565c0; }
+.upload-card h2 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+.upload-card p  { font-size: 14px; color: #8a9bb5; line-height: 1.6; margin-bottom: 20px; }
+.upload-card .hint { font-size: 12px; color: #b0bcc9; margin-top: 16px; }
+.format-badge { display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; background: #e8f5e9; color: #2e7d32; margin-bottom: 22px; }
+.format-badge svg { width: 15px; height: 15px; }
+#fileInput { display: none; }
+.btn-upload { display: inline-flex; align-items: center; gap: 8px; background: #1565c0; color: #fff; padding: 11px 28px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: opacity .15s; }
+.btn-upload:hover { opacity: .88; }
+.upload-requirements { margin-top: 28px; background: #f7f9fc; border-radius: 10px; padding: 20px 28px; max-width: 580px; width: 100%; text-align: left; }
+.upload-requirements h4 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #8a9bb5; margin-bottom: 12px; }
+.upload-requirements li { font-size: 13px; color: #4a5568; margin-bottom: 6px; list-style: none; }
+.upload-requirements li::before { content: '✓  '; color: #2e7d32; font-weight: 700; }
+.error-msg { background: #fce4ec; border: 1px solid #f48fb1; color: #c62828; border-radius: 8px; padding: 12px 20px; font-size: 13px; margin-top: 16px; max-width: 580px; width: 100%; display: none; }
+
+/* Loading */
+#loadingOverlay { display: none; position: fixed; inset: 0; background: rgba(15,25,35,.78); z-index: 500; align-items: center; justify-content: center; flex-direction: column; gap: 18px; }
+#loadingOverlay.show { display: flex; }
+.spinner { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,.2); border-top-color: #4fc3f7; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#loadingMsg { color: #e8f0fe; font-size: 15px; font-weight: 500; }
+
+/* Review */
+#reviewScreen { display: none; }
+.page { max-width: 1280px; margin: 0 auto; padding: 24px 24px 80px; }
+
+.report-info-bar { background: #fff; border-radius: 10px; border: 1px solid #e2e6ec; padding: 14px 20px; display: flex; align-items: center; gap: 24px; margin-bottom: 20px; flex-wrap: wrap; }
+.report-info-bar .info-item { font-size: 12px; color: #8a9bb5; }
+.report-info-bar .info-item strong { color: #1a1d23; font-weight: 600; }
+.report-info-bar .change-file { margin-left: auto; font-size: 12px; color: #1565c0; cursor: pointer; background: none; border: none; font-weight: 600; text-decoration: underline; }
+
+/* Main tabs */
+.main-tabs { display: flex; gap: 0; margin-bottom: 24px; background: #fff; border-radius: 12px; border: 1px solid #e2e6ec; overflow: hidden; }
+.main-tab { flex: 1; padding: 16px 12px; cursor: pointer; border: none; background: #fff; font-size: 13px; font-weight: 600; color: #8a9bb5; border-bottom: 3px solid transparent; transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.main-tab:not(:last-child) { border-right: 1px solid #e2e6ec; }
+.main-tab.active { color: #1565c0; border-bottom-color: #1565c0; background: #f7fbff; }
+.main-tab:hover:not(.active) { background: #f7f9fc; color: #1a1d23; }
+.main-tab .tab-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 12px; }
+.main-tab.active  .tb0 { background: #e3f2fd; color: #1565c0; }
+.main-tab:not(.active) .tb0 { background: #f0f2f5; color: #8a9bb5; }
+.main-tab.active  .tb1 { background: #fff3e0; color: #e65100; }
+.main-tab:not(.active) .tb1 { background: #f0f2f5; color: #8a9bb5; }
+.main-tab.active  .tb2 { background: #fce4ec; color: #c62828; }
+.main-tab:not(.active) .tb2 { background: #f0f2f5; color: #8a9bb5; }
+.main-tab.active  .tb3 { background: #f3e5f5; color: #6a1b9a; }
+.main-tab:not(.active) .tb3 { background: #f0f2f5; color: #8a9bb5; }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* Summary cards */
+.summary-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 20px; }
+.scard { background: #fff; border-radius: 10px; padding: 18px 20px; border: 1px solid #e2e6ec; }
+.scard .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8a9bb5; margin-bottom: 8px; }
+.scard .value { font-size: 28px; font-weight: 700; line-height: 1; }
+.scard.red    .value { color: #e53935; }
+.scard.amber  .value { color: #f59e0b; }
+.scard.green  .value { color: #2e7d32; }
+.scard.blue   .value { color: #1565c0; }
+.scard.purple .value { color: #6a1b9a; }
+.scard.orange .value { color: #e65100; }
+
+.progress-label { font-size: 12px; color: #8a9bb5; margin-bottom: 6px; }
+.progress-bar-wrap { background: #e2e6ec; border-radius: 6px; height: 6px; margin-bottom: 20px; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: linear-gradient(90deg,#1565c0,#42a5f5); border-radius: 6px; transition: width .4s ease; }
+
+.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.toolbar h2 { font-size: 15px; font-weight: 700; flex: 1; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: opacity .15s, transform .1s; }
+.btn:active { transform: scale(.97); }
+.btn-primary { background: #1565c0; color: #fff; }
+.btn-success { background: #2e7d32; color: #fff; }
+.btn-outline  { background: #fff; color: #1a1d23; border: 1px solid #d0d7e2; }
+.btn-danger   { background: #fff; color: #e53935; border: 1px solid #f5c6cb; }
+.btn:hover { opacity: .88; }
+.btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+.filter-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.ftab { padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1.5px solid #d0d7e2; background: #fff; color: #8a9bb5; transition: all .15s; }
+.ftab.active { background: #1565c0; color: #fff; border-color: #1565c0; }
+.ftab .count { margin-left: 5px; background: rgba(255,255,255,.25); padding: 1px 6px; border-radius: 10px; font-size: 10px; }
+.ftab:not(.active) .count { background: #f0f2f5; color: #8a9bb5; }
+
+.section-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #8a9bb5; margin: 20px 0 10px; padding-left: 2px; }
+.section-label span { background: #e2e6ec; color: #5f6b7c; font-size: 10px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; font-weight: 700; }
+
+/* Table */
+.table-wrap { background: #fff; border-radius: 12px; border: 1px solid #e2e6ec; overflow: auto; max-height: calc(100vh - 300px); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { background: #f7f9fc; border-bottom: 2px solid #e2e6ec; }
+thead th { padding: 11px 10px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #8a9bb5; white-space: nowrap; position: sticky; top: 0; z-index: 10; background: #f7f9fc; box-shadow: 0 2px 0 #e2e6ec; }
+tbody tr { border-bottom: 1px solid #f0f2f5; transition: background .1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: #f7f9fc; }
+tbody tr.decided { opacity: .5; }
+td { padding: 11px 10px; vertical-align: middle; }
+
+.model-code { font-family: 'Consolas','Courier New',monospace; font-size: 12px; font-weight: 700; color: #0f1923; }
+.desc-text { font-size: 11px; color: #8a9bb5; margin-top: 2px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: #e3f2fd; color: #1565c0; margin-right: 4px; }
+
+.num { text-align: center; font-weight: 600; }
+.num.zero   { color: #bbb; }
+.num.danger { color: #e53935; font-weight: 700; }
+.num.blue   { color: #1565c0; }
+.num.amber  { color: #e65100; }
+.num.green  { color: #2e7d32; }
+
+.dec-btn { padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1.5px solid transparent; transition: all .15s; margin-right: 2px; white-space: nowrap; }
+.dec-btn.order { border-color: #2e7d32; color: #2e7d32; background: #f1f8e9; }
+.dec-btn.hold  { border-color: #f59e0b; color: #b45309; background: #fffbeb; }
+.dec-btn.skip  { border-color: #d0d7e2; color: #8a9bb5; background: #f7f9fc; }
+.dec-btn.active-order { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+.dec-btn.active-hold  { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+.dec-btn.active-skip  { background: #8a9bb5; color: #fff; border-color: #8a9bb5; }
+.dec-btn:hover { opacity: .85; }
+
+.note-input { border: 1px solid #d0d7e2; border-radius: 6px; padding: 5px 8px; font-size: 11px; color: #1a1d23; width: 130px; outline: none; transition: border-color .15s; font-family: inherit; }
+.note-input:focus { border-color: #1565c0; }
+
+.status-pill { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.pill-pending { background: #fff3e0; color: #e65100; }
+.pill-order   { background: #e8f5e9; color: #2e7d32; }
+.pill-hold    { background: #fff8e1; color: #b45309; }
+.pill-skip    { background: #f0f2f5; color: #8a9bb5; }
+
+.cov-pill { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+.cov-urgent  { background: #fce4ec; color: #c62828; }
+.cov-ok      { background: #e8f5e9; color: #2e7d32; }
+
+/* expand row */
+.expand-btn { background: none; border: none; cursor: pointer; color: #1565c0; font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
+.expand-btn:hover { background: #e3f2fd; }
+.orders-row { background: #f7fbff; }
+.orders-row td { padding: 8px 16px 8px 40px; }
+.orders-table { width: 100%; font-size: 11px; border-collapse: collapse; }
+.orders-table th { font-weight: 600; color: #8a9bb5; padding: 4px 8px; text-align: left; border-bottom: 1px solid #e2e6ec; }
+.orders-table td { padding: 4px 8px; border-bottom: 1px solid #f0f2f5; color: #4a5568; }
+.orders-table tr:last-child td { border-bottom: none; }
+
+/* Footer */
+.footer-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0f1923; padding: 12px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; z-index: 100; }
+.footer-bar .summary-text { font-size: 13px; color: #8a9bb5; }
+.footer-bar .summary-text strong { color: #e8f0fe; }
+
+.empty-state { text-align: center; padding: 60px 20px; color: #8a9bb5; }
+.empty-state h3 { font-size: 18px; margin-bottom: 8px; }
+.empty-state p  { font-size: 14px; }
+
+@media print {
+  header, .footer-bar, .main-tabs, .toolbar .btn, .filter-tabs, .report-info-bar .change-file,
+  td:last-child, td:nth-last-child(2), td:nth-last-child(3) { display: none !important; }
+  body { background: #fff; }
+  .page { padding: 0; max-width: 100%; }
+  .tab-panel { display: block !important; }
+  .table-wrap { max-height: none; overflow: visible; }
+}
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay">
+  <div class="spinner"></div>
+  <div id="loadingMsg">Reading file...</div>
+</div>
+
+<header>
+  <div class="logo">&#9632; HomeSource <span>Purchasing</span> Review</div>
+  <div class="header-meta" id="headerMeta">No report loaded</div>
+  <div class="header-badge" id="headerBadge">Load a Report</div>
+</header>
+
+<!-- UPLOAD SCREEN -->
+<div id="uploadScreen">
+  <div class="upload-card" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <div class="upload-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <h2>Drop your HomeSource report here</h2>
+    <p>Drag and drop the Allocation Requirements export,<br>or click to browse.</p>
+    <div class="format-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Excel (.xlsx) supported
+    </div>
+    <button class="btn-upload" onclick="event.stopPropagation();document.getElementById('fileInput').click()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Browse for File
+    </button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+    <p class="hint">Export from HomeSource: Allocation Requirements → Export &nbsp;·&nbsp; Open from Desktop, not SharePoint</p>
+  </div>
+  <div class="upload-requirements">
+    <h4>What this tool analyzes</h4>
+    <ul>
+      <li>Tab 1 — Zero Coverage: On Hand = 0, On Order = 0, Written &gt; 0</li>
+      <li>Tab 2 — Under Minimum: On Hand &lt; Min threshold</li>
+      <li>Tab 3 — Short Coverage: (On Hand + On Order) &lt; 50% of Written</li>
+      <li>Tab 4 — Hard Alloc: On Hand ≤ Hard Allocated qty</li>
+    </ul>
+  </div>
+  <div class="error-msg" id="errorMsg"></div>
+</div>
+
+<!-- REVIEW SCREEN -->
+<div id="reviewScreen">
+<div class="page">
+
+  <div class="report-info-bar" id="reportInfoBar"></div>
+
+  <div class="main-tabs">
+    <button class="main-tab active" id="mainTab0" onclick="switchMainTab(0)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Zero Coverage <span class="tab-badge tb0" id="badge0">0</span>
+    </button>
+    <button class="main-tab" id="mainTab1" onclick="switchMainTab(1)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Under Minimum <span class="tab-badge tb1" id="badge1">0</span>
+    </button>
+    <button class="main-tab" id="mainTab2" onclick="switchMainTab(2)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Short Coverage <span class="tab-badge tb2" id="badge2">0</span>
+    </button>
+    <button class="main-tab" id="mainTab3" onclick="switchMainTab(3)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Hard Alloc Alert <span class="tab-badge tb3" id="badge3">0</span>
+    </button>
+  </div>
+
+  <!-- TAB 0: Zero Coverage -->
+  <div class="tab-panel active" id="panel0">
+    <div class="summary-grid">
+      <div class="scard red">  <div class="label">Zero coverage items</div><div class="value" id="t0-total">—</div></div>
+      <div class="scard amber"><div class="label">Pending decision</div>  <div class="value" id="t0-pending">—</div></div>
+      <div class="scard green"><div class="label">Marked to order</div>   <div class="value" id="t0-order">0</div></div>
+      <div class="scard blue"> <div class="label">Hold / skip</div>       <div class="value" id="t0-holdskip">0</div></div>
+    </div>
+    <p class="progress-label" id="t0-prog-label">0 of 0 decided</p>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="t0-prog" style="width:0%"></div></div>
+    <div class="toolbar">
+      <h2>On Hand = 0 &nbsp;·&nbsp; On Order = 0 &nbsp;·&nbsp; Written &gt; 0</h2>
+      <button class="btn btn-outline" onclick="markAll(0,'order')">✓ Mark all to order</button>
+      <button class="btn btn-outline" onclick="resetAll(0)">↺ Reset</button>
+      <button class="btn btn-success" onclick="exportCSV(0)">↓ Export</button>
+      <button class="btn btn-primary" onclick="window.print()">⎙ Print</button>
+    </div>
+    <div class="filter-tabs" id="ft0">
+      <div class="ftab active" data-f="all"     onclick="setFilter(0,'all')">All <span class="count" id="t0-f-all">0</span></div>
+      <div class="ftab"        data-f="pending" onclick="setFilter(0,'pending')">Pending <span class="count" id="t0-f-pending">0</span></div>
+      <div class="ftab"        data-f="order"   onclick="setFilter(0,'order')">To Order <span class="count" id="t0-f-order">0</span></div>
+      <div class="ftab"        data-f="hold"    onclick="setFilter(0,'hold')">On Hold <span class="count" id="t0-f-hold">0</span></div>
+      <div class="ftab"        data-f="skip"    onclick="setFilter(0,'skip')">Skip <span class="count" id="t0-f-skip">0</span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th></th><th>Model</th><th style="text-align:center">Written</th>
+          <th style="text-align:center">On Hand</th><th style="text-align:center">On Order</th>
+          <th style="text-align:center">Hard Alloc</th><th style="text-align:center">Min</th><th style="text-align:center">Max</th>
+          <th style="text-align:center">Status</th><th>Decision</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="t0-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 1: Under Minimum -->
+  <div class="tab-panel" id="panel1">
+    <div class="summary-grid">
+      <div class="scard red">   <div class="label">Need order — not covered</div><div class="value" id="t1-urgent">—</div></div>
+      <div class="scard orange"><div class="label">Under min, On Order covers</div><div class="value" id="t1-covered">—</div></div>
+      <div class="scard green"> <div class="label">Marked to order</div>          <div class="value" id="t1-order">0</div></div>
+      <div class="scard blue">  <div class="label">Total with min set</div>       <div class="value" id="t1-total">—</div></div>
+    </div>
+    <div class="toolbar">
+      <h2>On Hand &lt; Min threshold</h2>
+      <button class="btn btn-outline" onclick="markAll(1,'order')">✓ Mark urgent to order</button>
+      <button class="btn btn-outline" onclick="resetAll(1)">↺ Reset</button>
+      <button class="btn btn-success" onclick="exportCSV(1)">↓ Export</button>
+    </div>
+    <div class="section-label">Needs a PO now — not covered by On Order <span id="t1-urgent-ct">0</span></div>
+    <div class="table-wrap" style="margin-bottom:0">
+      <table>
+        <thead><tr>
+          <th></th><th>Model</th><th style="text-align:center">On Hand</th>
+          <th style="text-align:center">On Order</th><th style="text-align:center">Min</th><th style="text-align:center">Max</th>
+          <th style="text-align:center">Units short</th><th style="text-align:center">Status</th><th>Decision</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="t1-urgent-body"></tbody>
+      </table>
+    </div>
+    <div class="section-label">Under min but On Order covers — monitor <span id="t1-monitor-ct">0</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th></th><th>Model</th><th style="text-align:center">On Hand</th>
+          <th style="text-align:center">On Order</th><th style="text-align:center">Min</th><th style="text-align:center">Max</th>
+          <th style="text-align:center">Coverage</th><th style="text-align:center">Status</th><th>Decision</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="t1-monitor-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: Short Coverage -->
+  <div class="tab-panel" id="panel2">
+    <div class="summary-grid">
+      <div class="scard red">  <div class="label">Items under 50% coverage</div><div class="value" id="t2-total">—</div></div>
+      <div class="scard amber"><div class="label">Biggest shortage (units)</div> <div class="value" id="t2-maxshort">—</div></div>
+      <div class="scard green"><div class="label">Marked to order</div>          <div class="value" id="t2-order">0</div></div>
+      <div class="scard blue"> <div class="label">Avg coverage %</div>           <div class="value" id="t2-avg">—</div></div>
+    </div>
+    <div class="toolbar">
+      <h2>(On Hand + On Order) &lt; 50% of Written</h2>
+      <button class="btn btn-outline" onclick="markAll(2,'order')">✓ Mark all to order</button>
+      <button class="btn btn-outline" onclick="resetAll(2)">↺ Reset</button>
+      <button class="btn btn-success" onclick="exportCSV(2)">↓ Export</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th></th><th>Model</th><th style="text-align:center">Written</th>
+          <th style="text-align:center">On Hand</th><th style="text-align:center">On Order</th>
+          <th style="text-align:center">Coverage %</th><th style="text-align:center">Short by</th>
+          <th style="text-align:center">Min</th><th style="text-align:center">Max</th>
+          <th style="text-align:center">Status</th><th>Decision</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="t2-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: Hard Alloc Alert -->
+  <div class="tab-panel" id="panel3">
+    <div class="summary-grid">
+      <div class="scard purple"><div class="label">Items flagged</div>             <div class="value" id="t3-total">—</div></div>
+      <div class="scard amber"> <div class="label">On Hand = Hard Alloc (exact)</div><div class="value" id="t3-exact">—</div></div>
+      <div class="scard red">   <div class="label">On Hand &lt; Hard Alloc</div>  <div class="value" id="t3-short">—</div></div>
+      <div class="scard green"> <div class="label">Marked to order</div>           <div class="value" id="t3-order">0</div></div>
+    </div>
+    <div class="toolbar">
+      <h2>On Hand &le; Hard Allocated &nbsp;·&nbsp; not enough stock to fulfill committed orders</h2>
+      <button class="btn btn-outline" onclick="markAll(3,'order')">✓ Mark all to order</button>
+      <button class="btn btn-outline" onclick="resetAll(3)">↺ Reset</button>
+      <button class="btn btn-success" onclick="exportCSV(3)">↓ Export</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th></th><th>Model</th><th style="text-align:center">On Hand</th>
+          <th style="text-align:center">Hard Alloc</th><th style="text-align:center">On Order</th>
+          <th style="text-align:center">Written</th><th style="text-align:center">Gap</th>
+          <th style="text-align:center">Min</th><th style="text-align:center">Max</th>
+          <th style="text-align:center">Status</th><th>Decision</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="t3-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- Footer -->
+<div class="footer-bar" id="footerBar" style="display:none">
+  <div class="summary-text" id="footerSummary"></div>
+  <div style="display:flex;gap:10px;">
+    <button class="btn btn-danger" onclick="loadNewFile()">↑ Load new report</button>
+    <button class="btn btn-success" onclick="exportCSV('all')">↓ Export all decisions</button>
+  </div>
+</div>
+
+<!-- SheetJS for Excel parsing -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ── STATE ──
+let tabs = [[], [], [], []];   // items per tab [zeroCov, underMin, shortCov, hardAlloc]
+let decisions = {}, notes = {};
+let filters = ['all','all','all','all'];
+let currentTab = 0;
+let loadedFileName = '';
+
+// ── HELPERS ──
+function parseNum(val) {
+  if (val == null || val === 'N/A' || val === '') return 0;
+  const n = parseInt(String(val).split(/[\s\/]/)[0]);
+  return isNaN(n) ? 0 : n;
+}
+function parseRangeMin(val) {
+  if (val == null || val === '') return 0;
+  const m = String(val).match(/(\d+)/);
+  return m ? parseInt(m[1]) : 0;
+}
+function parseTotal(val) {
+  // Total/Alloc format: "11/1" → total=11
+  if (val == null) return 0;
+  const s = String(val);
+  if (s.includes('/')) return parseInt(s.split('/')[0]) || 0;
+  return parseInt(s) || 0;
+}
+function parseAlloc(val) {
+  // Total/Alloc format: "11/1" → alloc=1
+  if (val == null) return 0;
+  const s = String(val);
+  if (s.includes('/')) return parseInt(s.split('/')[1]) || 0;
+  return 0;
+}
+
+// ── FILE HANDLING ──
+document.getElementById('fileInput').addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(file) {
+  hideError();
+  if (!file.name.match(/\.xlsx?$/i)) { showError('Please upload an Excel file (.xlsx) exported from HomeSource.'); return; }
+  loadedFileName = file.name;
+  showLoading('Reading Excel file...');
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb   = XLSX.read(e.target.result, { type: 'array' });
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      setLoadingMsg('Parsing report data...');
+      setTimeout(() => { parseRows(rows); hideLoading(); }, 50);
+    } catch(err) {
+      hideLoading();
+      showError('Could not read the Excel file. Make sure it is the HomeSource Allocation Requirements export. Error: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── PARSE ──
+function parseRows(rows) {
+  const models = {};
+  let currentModel = null;
+  let scanned = 0;
+
+  for (const row of rows) {
+    const brand = row[0];
+    // Skip header rows
+    if (!brand || brand === 'Brand' || brand === 'Order') continue;
+
+    // Model summary row — brand is a string (Wolf, Sub-Zero, etc.) and col 6 (On Hand) is a number
+    if (typeof brand === 'string' && brand !== 'Order' && row[1] && row[1] !== 'Model' && row[1] !== 'Customer') {
+      const model = String(row[1]).trim();
+      if (!model) continue;
+      scanned++;
+      currentModel = model;
+      const totalAllocRaw = row[7];
+      models[model] = {
+        brand:      String(brand),
+        model,
+        description: String(row[2] || ''),
+        cost:       parseFloat(row[3]) || 0,
+        min:        parseRangeMin(row[4]),
+        max:        parseRangeMin(row[5]),
+        on_hand:    parseNum(row[6]),
+        total:      parseTotal(totalAllocRaw),
+        alloc:      parseAlloc(totalAllocRaw),
+        on_order:   parseNum(row[8]),
+        hard_alloc: parseNum(row[9]),
+        qty_to_order: parseNum(row[11]),
+        orders: []
+      };
+    }
+    // Order detail row — brand (col 0) is a number (order number)
+    else if (currentModel && (typeof brand === 'number' || /^\d{5,}$/.test(String(brand).trim()))) {
+      models[currentModel].orders.push({
+        order:      String(brand),
+        customer:   String(row[1] || ''),
+        pct_paid:   row[2],
+        delivery:   String(row[3] || ''),
+        qty:        parseNum(row[6]),
+        hard_alloc: parseNum(row[7]),
+        qty_needed: parseNum(row[8]),
+        qty_to_order: parseNum(row[9]),
+      });
+    }
+  }
+
+  if (scanned === 0) { showError('No model data found. Make sure this is the HomeSource Allocation Requirements export.'); return; }
+
+  // Build 4 tabs
+  tabs = [[], [], [], []];
+  decisions = {}; notes = {};
+
+  for (const m of Object.values(models)) {
+    const { on_hand, on_order, total, hard_alloc, min, max } = m;
+
+    // Tab 0: On Hand=0, On Order=0, Written>0
+    if (on_hand === 0 && on_order === 0 && total > 0)
+      tabs[0].push(m);
+
+    // Tab 1: On Hand < Min (min > 0)
+    if (min > 0 && on_hand < min) {
+      const effective = on_hand + on_order;
+      const needed    = Math.max(0, min - effective);
+      const surplus   = effective - min;
+      tabs[1].push({ ...m, effective, needed, surplus, urgent: needed > 0 });
+    }
+
+    // Tab 2: (On Hand + On Order) / Total < 50%
+    if (total > 0) {
+      const cov = (on_hand + on_order) / total;
+      const shortage = total - (on_hand + on_order);
+      if (cov < 0.50 && shortage > 0)
+        tabs[2].push({ ...m, coverage: Math.round(cov * 100), shortage });
+    }
+
+    // Tab 3: On Hand <= Hard Alloc
+    if (hard_alloc > 0 && on_hand <= hard_alloc) {
+      const shortage = hard_alloc - on_hand;
+      tabs[3].push({ ...m, shortage });
+    }
+  }
+
+  // Sort tab 2 by coverage ascending, tab 3 by shortage descending
+  tabs[2].sort((a,b) => a.coverage - b.coverage);
+  tabs[3].sort((a,b) => b.shortage - a.shortage);
+
+  showReviewScreen(scanned);
+}
+
+// ── SHOW REVIEW ──
+function showReviewScreen(scanned) {
+  document.getElementById('uploadScreen').style.display  = 'none';
+  document.getElementById('reviewScreen').style.display  = 'block';
+  document.getElementById('footerBar').style.display     = 'flex';
+  const today = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  document.getElementById('reportInfoBar').innerHTML = `
+    <div class="info-item">📊 <strong>${loadedFileName}</strong></div>
+    <div class="info-item">📅 <strong>${today}</strong></div>
+    <div class="info-item">🔍 Models scanned: <strong>${scanned}</strong></div>
+    <div class="info-item">🚩 Tab 1: <strong>${tabs[0].length}</strong> · Tab 2: <strong>${tabs[1].length}</strong> · Tab 3: <strong>${tabs[2].length}</strong> · Tab 4: <strong>${tabs[3].length}</strong></div>
+    <button class="change-file" onclick="loadNewFile()">Load different file</button>`;
+  document.getElementById('headerMeta').textContent = loadedFileName + ' · ' + today;
+  filters = ['all','all','all','all'];
+  currentTab = 0;
+  document.querySelectorAll('.main-tab').forEach((t,i) => t.classList.toggle('active', i===0));
+  document.querySelectorAll('.tab-panel').forEach((p,i) => p.classList.toggle('active', i===0));
+  renderAll();
+}
+
+// ── SWITCH TAB ──
+function switchMainTab(idx) {
+  currentTab = idx;
+  document.querySelectorAll('.main-tab').forEach((t,i) => t.classList.toggle('active', i===idx));
+  document.querySelectorAll('.tab-panel').forEach((p,i) => p.classList.toggle('active', i===idx));
+}
+
+// ── PILLS ──
+const PILLS = {
+  pending: '<span class="status-pill pill-pending">Pending</span>',
+  order:   '<span class="status-pill pill-order">Order</span>',
+  hold:    '<span class="status-pill pill-hold">Hold</span>',
+  skip:    '<span class="status-pill pill-skip">Skip</span>',
+};
+
+function decBtns(key, dec) {
+  return `
+    <button class="dec-btn order ${dec==='order'?'active-order':''}" onclick="setDec('${key}','order')">✓ Order</button>
+    <button class="dec-btn hold  ${dec==='hold' ?'active-hold' :''}" onclick="setDec('${key}','hold')">⏸ Hold</button>
+    <button class="dec-btn skip  ${dec==='skip' ?'active-skip' :''}" onclick="setDec('${key}','skip')">✗ Skip</button>`;
+}
+
+function noteInput(key) {
+  const val = (notes[key]||'').replace(/"/g,'&quot;');
+  return `<input class="note-input" type="text" placeholder="Add note..." value="${val}" oninput="notes['${key}']=this.value;updateCounts();">`;
+}
+
+function modelCell(m) {
+  return `<td>
+    <span class="brand-tag">${m.brand}</span><span class="model-code">${m.model}</span>
+    <div class="desc-text" title="${m.description}">${m.description}</div>
+  </td>`;
+}
+
+function ordersHtml(m) {
+  if (!m.orders || m.orders.length === 0) return '<em style="color:#bbb">No order details</em>';
+  return `<table class="orders-table">
+    <thead><tr><th>Order</th><th>Customer</th><th>% Paid</th><th>Delivery</th><th>Qty</th><th>Hard Alloc</th><th>Qty Needed</th></tr></thead>
+    <tbody>${m.orders.map(o=>`
+      <tr>
+        <td>${o.order}</td><td>${o.customer}</td>
+        <td>${o.pct_paid ? Math.round(o.pct_paid*100)+'%' : '—'}</td>
+        <td>${o.delivery}</td><td>${o.qty}</td>
+        <td>${o.hard_alloc||0}</td><td>${o.qty_needed}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+// ── RENDER TAB 0 ──
+function renderTab0() {
+  const tbody = document.getElementById('t0-body');
+  tbody.innerHTML = '';
+  const f = filters[0];
+  let vis = 0;
+  tabs[0].forEach((item,i) => {
+    const key = '0:'+item.model;
+    const dec = decisions[key]||'pending';
+    if (f !== 'all' && dec !== f) return;
+    vis++;
+    const expanded = window['exp0_'+i];
+    tbody.innerHTML += `
+      <tr id="r0-${i}" class="${dec!=='pending'?'decided':''}">
+        <td><button class="expand-btn" onclick="toggleExpand('0',${i})">${expanded?'▲':'▼'}</button></td>
+        ${modelCell(item)}
+        <td class="num danger">${item.total}</td>
+        <td class="num zero">0</td><td class="num zero">0</td>
+        <td class="num ${item.hard_alloc>0?'amber':'zero'}">${item.hard_alloc}</td>
+        <td class="num">${item.min||'—'}</td>
+        <td class="num ${item.max>0?'blue':'zero'}">${item.max||'—'}</td>
+        <td style="text-align:center">${PILLS[dec]}</td>
+        <td style="white-space:nowrap">${decBtns(key,dec)}</td>
+        <td>${noteInput(key)}</td>
+      </tr>
+      ${expanded ? `<tr class="orders-row"><td colspan="11">${ordersHtml(item)}</td></tr>` : ''}`;
+  });
+  if (vis===0) tbody.innerHTML=`<tr><td colspan="11"><div class="empty-state"><h3>No items in this view</h3></div></td></tr>`;
+}
+
+// ── RENDER TAB 1 ──
+function renderTab1() {
+  const urgentItems  = tabs[1].filter(i=>i.urgent);
+  const monitorItems = tabs[1].filter(i=>!i.urgent);
+  document.getElementById('t1-urgent-ct').textContent  = urgentItems.length;
+  document.getElementById('t1-monitor-ct').textContent = monitorItems.length;
+
+  const renderSub = (items, tbodyId, showNeeded) => {
+    const tbody = document.getElementById(tbodyId);
+    tbody.innerHTML = '';
+    if (!items.length) { tbody.innerHTML=`<tr><td colspan="10"><div class="empty-state" style="padding:20px"><h3>None today ✓</h3></div></td></tr>`; return; }
+    items.forEach((item,i) => {
+      const key = '1:'+item.model;
+      const dec = decisions[key]||'pending';
+      const covHtml = showNeeded
+        ? `<span class="cov-pill cov-urgent">${item.needed} short</span>`
+        : `<span class="cov-pill cov-ok">+${Math.abs(item.surplus)} over min</span>`;
+      const expanded = window['exp1_'+i+'_'+(showNeeded?'u':'m')];
+      tbody.innerHTML += `
+        <tr class="${dec!=='pending'?'decided':''}">
+          <td><button class="expand-btn" onclick="toggleExpand('1${showNeeded?'u':'m'}',${i})">${expanded?'▲':'▼'}</button></td>
+          ${modelCell(item)}
+          <td class="num ${item.on_hand===0?'zero':'amber'}">${item.on_hand}</td>
+          <td class="num blue">${item.on_order}</td>
+          <td class="num">${item.min}</td>
+          <td class="num ${item.max>0?'blue':'zero'}">${item.max||'—'}</td>
+          <td style="text-align:center">${covHtml}</td>
+          <td style="text-align:center">${PILLS[dec]}</td>
+          <td style="white-space:nowrap">${decBtns(key,dec)}</td>
+          <td>${noteInput(key)}</td>
+        </tr>
+        ${expanded ? `<tr class="orders-row"><td colspan="10">${ordersHtml(item)}</td></tr>` : ''}`;
+    });
+  };
+  renderSub(urgentItems,  't1-urgent-body',  true);
+  renderSub(monitorItems, 't1-monitor-body', false);
+}
+
+// ── RENDER TAB 2 ──
+function renderTab2() {
+  const tbody = document.getElementById('t2-body');
+  tbody.innerHTML = '';
+  tabs[2].forEach((item,i) => {
+    const key = '2:'+item.model;
+    const dec = decisions[key]||'pending';
+    const cc  = item.coverage===0?'#e53935':item.coverage<25?'#e65100':'#b45309';
+    const cb  = item.coverage===0?'#fce4ec':item.coverage<25?'#fff3e0':'#fffbeb';
+    const expanded = window['exp2_'+i];
+    tbody.innerHTML += `
+      <tr class="${dec!=='pending'?'decided':''}">
+        <td><button class="expand-btn" onclick="toggleExpand('2',${i})">${expanded?'▲':'▼'}</button></td>
+        ${modelCell(item)}
+        <td class="num danger">${item.total}</td>
+        <td class="num ${item.on_hand===0?'zero':'amber'}">${item.on_hand}</td>
+        <td class="num blue">${item.on_order}</td>
+        <td style="text-align:center"><span style="background:${cb};color:${cc};font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;">${item.coverage}%</span></td>
+        <td class="num danger">${item.shortage}</td>
+        <td class="num">${item.min||'—'}</td>
+        <td class="num ${item.max>0?'blue':'zero'}">${item.max||'—'}</td>
+        <td style="text-align:center">${PILLS[dec]}</td>
+        <td style="white-space:nowrap">${decBtns(key,dec)}</td>
+        <td>${noteInput(key)}</td>
+      </tr>
+      ${expanded ? `<tr class="orders-row"><td colspan="12">${ordersHtml(item)}</td></tr>` : ''}`;
+  });
+  if (!tabs[2].length) tbody.innerHTML=`<tr><td colspan="12"><div class="empty-state"><h3>No items under 50% coverage today</h3></div></td></tr>`;
+}
+
+// ── RENDER TAB 3 ──
+function renderTab3() {
+  const tbody = document.getElementById('t3-body');
+  tbody.innerHTML = '';
+  tabs[3].forEach((item,i) => {
+    const key  = '3:'+item.model;
+    const dec  = decisions[key]||'pending';
+    const isExact = item.shortage===0;
+    const gapHtml = isExact
+      ? `<span style="background:#fffbeb;color:#b45309;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">Exact match</span>`
+      : `<span style="background:#fce4ec;color:#c62828;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">-${item.shortage} short</span>`;
+    const expanded = window['exp3_'+i];
+    tbody.innerHTML += `
+      <tr class="${dec!=='pending'?'decided':''}">
+        <td><button class="expand-btn" onclick="toggleExpand('3',${i})">${expanded?'▲':'▼'}</button></td>
+        ${modelCell(item)}
+        <td class="num ${item.on_hand===0?'zero':'amber'}">${item.on_hand}</td>
+        <td class="num danger">${item.hard_alloc}</td>
+        <td class="num blue">${item.on_order}</td>
+        <td class="num">${item.total}</td>
+        <td style="text-align:center">${gapHtml}</td>
+        <td class="num">${item.min||'—'}</td>
+        <td class="num ${item.max>0?'blue':'zero'}">${item.max||'—'}</td>
+        <td style="text-align:center">${PILLS[dec]}</td>
+        <td style="white-space:nowrap">${decBtns(key,dec)}</td>
+        <td>${noteInput(key)}</td>
+      </tr>
+      ${expanded ? `<tr class="orders-row"><td colspan="12">${ordersHtml(item)}</td></tr>` : ''}`;
+  });
+  if (!tabs[3].length) tbody.innerHTML=`<tr><td colspan="12"><div class="empty-state"><h3>No items flagged today</h3></div></td></tr>`;
+}
+
+function toggleExpand(tabKey, idx) {
+  const k = 'exp'+tabKey+'_'+idx;
+  window[k] = !window[k];
+  renderAll();
+}
+
+function renderAll() {
+  renderTab0(); renderTab1(); renderTab2(); renderTab3();
+  updateCounts();
+}
+
+function setDec(key, dec) { decisions[key] = dec; renderAll(); }
+
+// ── COUNTS ──
+function updateCounts() {
+  const pfx = ['0:','1:','2:','3:'];
+  const counts = tabs.map((items, ti) => {
+    const o = items.filter(i=>decisions[pfx[ti]+i.model]==='order').length;
+    const h = items.filter(i=>decisions[pfx[ti]+i.model]==='hold').length;
+    const s = items.filter(i=>decisions[pfx[ti]+i.model]==='skip').length;
+    const p = items.length - o - h - s;
+    return {o,h,s,p, total:items.length};
+  });
+
+  // Tab 0
+  document.getElementById('t0-total').textContent    = counts[0].total;
+  document.getElementById('t0-pending').textContent  = counts[0].p;
+  document.getElementById('t0-order').textContent    = counts[0].o;
+  document.getElementById('t0-holdskip').textContent = counts[0].h + counts[0].s;
+  const t0dec = counts[0].o + counts[0].h + counts[0].s;
+  document.getElementById('t0-prog-label').textContent = `Review progress: ${t0dec} of ${counts[0].total} decided`;
+  document.getElementById('t0-prog').style.width = counts[0].total>0 ? Math.round(t0dec/counts[0].total*100)+'%' : '0%';
+  document.getElementById('t0-f-all').textContent     = counts[0].total;
+  document.getElementById('t0-f-pending').textContent = counts[0].p;
+  document.getElementById('t0-f-order').textContent   = counts[0].o;
+  document.getElementById('t0-f-hold').textContent    = counts[0].h;
+  document.getElementById('t0-f-skip').textContent    = counts[0].s;
+  document.getElementById('badge0').textContent = counts[0].total;
+
+  // Tab 1
+  const urgentItems  = tabs[1].filter(i=>i.urgent);
+  const monitorItems = tabs[1].filter(i=>!i.urgent);
+  document.getElementById('t1-urgent').textContent  = urgentItems.length;
+  document.getElementById('t1-covered').textContent = monitorItems.length;
+  document.getElementById('t1-order').textContent   = counts[1].o;
+  document.getElementById('t1-total').textContent   = tabs[1].length;
+  document.getElementById('badge1').textContent = tabs[1].length;
+
+  // Tab 2
+  const maxShort = tabs[2].length>0 ? Math.max(...tabs[2].map(i=>i.shortage)) : 0;
+  const avgCov   = tabs[2].length>0 ? Math.round(tabs[2].reduce((s,i)=>s+i.coverage,0)/tabs[2].length) : 0;
+  document.getElementById('t2-total').textContent    = tabs[2].length;
+  document.getElementById('t2-maxshort').textContent = maxShort;
+  document.getElementById('t2-order').textContent    = counts[2].o;
+  document.getElementById('t2-avg').textContent      = avgCov+'%';
+  document.getElementById('badge2').textContent = tabs[2].length;
+
+  // Tab 3
+  const t3exact = tabs[3].filter(i=>i.shortage===0).length;
+  const t3short = tabs[3].filter(i=>i.shortage>0).length;
+  document.getElementById('t3-total').textContent = tabs[3].length;
+  document.getElementById('t3-exact').textContent = t3exact;
+  document.getElementById('t3-short').textContent = t3short;
+  document.getElementById('t3-order').textContent = counts[3].o;
+  document.getElementById('badge3').textContent = tabs[3].length;
+
+  // Header badge
+  const totalPending = counts.reduce((s,c)=>s+c.p, 0);
+  const totalItems   = tabs.reduce((s,t)=>s+t.length, 0);
+  const badge = document.getElementById('headerBadge');
+  if (totalPending===0 && totalItems>0) { badge.textContent='✓ Review Complete'; badge.className='header-badge done'; }
+  else if (totalItems>0)                { badge.textContent=`${totalPending} Pending`; badge.className='header-badge alert'; }
+
+  // Footer
+  const allO = counts.reduce((s,c)=>s+c.o,0);
+  const allH = counts.reduce((s,c)=>s+c.h,0);
+  const allS = counts.reduce((s,c)=>s+c.s,0);
+  document.getElementById('footerSummary').innerHTML =
+    `<strong>${allO}</strong> to order &nbsp;·&nbsp; <strong>${allH}</strong> on hold &nbsp;·&nbsp; <strong>${allS}</strong> skipped &nbsp;·&nbsp; <strong>${totalPending}</strong> pending`;
+}
+
+function setFilter(tabIdx, f) {
+  filters[tabIdx] = f;
+  document.querySelectorAll(`#ft${tabIdx} .ftab`).forEach(t => t.classList.toggle('active', t.dataset.f===f));
+  renderAll();
+}
+
+function markAll(tabIdx, dec) {
+  const pfx = ['0:','1:','2:','3:'][tabIdx];
+  const src  = tabIdx===1 ? tabs[1].filter(i=>i.urgent) : tabs[tabIdx];
+  src.forEach(i => decisions[pfx+i.model]=dec);
+  renderAll();
+}
+
+function resetAll(tabIdx) {
+  const pfx = ['0:','1:','2:','3:'][tabIdx];
+  tabs[tabIdx].forEach(i => { delete decisions[pfx+i.model]; delete notes[pfx+i.model]; });
+  renderAll();
+}
+
+function loadNewFile() {
+  document.getElementById('uploadScreen').style.display = 'flex';
+  document.getElementById('reviewScreen').style.display = 'none';
+  document.getElementById('footerBar').style.display    = 'none';
+  document.getElementById('headerMeta').textContent     = 'No report loaded';
+  document.getElementById('headerBadge').textContent    = 'Load a Report';
+  document.getElementById('headerBadge').className      = 'header-badge';
+  document.getElementById('fileInput').value            = '';
+  tabs=[[],[],[],[]]; decisions={}; notes={};
+}
+
+function exportCSV(tabIdx) {
+  const today = new Date().toISOString().slice(0,10);
+  const hdr   = ['Tab','Brand','Model','Description','Written','On Hand','On Order','Hard Alloc','Min','Max','Decision','Notes'];
+  const tabNames = ['Zero Coverage','Under Min','Short Coverage','Hard Alloc'];
+  let rows = [];
+
+  const addRows = (ti) => {
+    const pfx = ['0:','1:','2:','3:'][ti];
+    tabs[ti].forEach(i => rows.push([
+      tabNames[ti], i.brand, i.model,
+      '"'+i.description.replace(/"/g,'""')+'"',
+      i.total, i.on_hand, i.on_order, i.hard_alloc, i.min, i.max,
+      decisions[pfx+i.model]||'pending',
+      '"'+(notes[pfx+i.model]||'').replace(/"/g,'""')+'"'
+    ]));
+  };
+
+  if (tabIdx === 'all') { [0,1,2,3].forEach(addRows); }
+  else addRows(tabIdx);
+
+  const csv = [hdr,...rows].map(r=>r.join(',')).join('\n');
+  const a   = document.createElement('a');
+  a.href    = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download= `HomeSource_Order_Review_${today}.csv`;
+  a.click();
+}
+
+function showLoading(msg)   { document.getElementById('loadingMsg').textContent=msg; document.getElementById('loadingOverlay').classList.add('show'); }
+function setLoadingMsg(msg) { document.getElementById('loadingMsg').textContent=msg; }
+function hideLoading()      { document.getElementById('loadingOverlay').classList.remove('show'); }
+function showError(msg)     { const el=document.getElementById('errorMsg'); el.textContent='⚠ '+msg; el.style.display='block'; }
+function hideError()        { document.getElementById('errorMsg').style.display='none'; }
+</script>
+</body>
+</html>
